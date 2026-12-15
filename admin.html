@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>لوحة الإدارة</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#EEF1F6;--sf:#fff;--ink:#14213D;--mute:#5B6478;--line:#D5DAE5;--acc:#E8590C}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.6 Tahoma,sans-serif;padding:16px;padding-top:calc(16px + env(safe-area-inset-top,0px))}
+main{max-width:620px;margin:auto}h2{font-size:18px;margin:22px 0 10px}
+input{width:100%;border:2px solid var(--line);border-radius:12px;padding:12px;font:inherit;margin-bottom:8px}
+.card{background:var(--sf);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.card small{color:var(--mute);display:block}
+.row{display:flex;gap:8px;margin-top:10px}
+button{border:0;border-radius:10px;padding:11px 14px;font:700 15px Tahoma,sans-serif;cursor:pointer;background:var(--acc);color:#fff;flex:1}
+button.no{background:none;color:var(--ink);border:2px solid var(--line)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.msg{color:#C62828;min-height:1.4em}[hidden]{display:none!important}
+</style></head><body><main>
+<h1>لوحة الإدارة</h1>
+<section id="login"><input id="em" type="email" placeholder="الإيميل"><input id="pw" type="password" placeholder="كلمة السر"><button id="go" type="button">دخول</button></section>
+<p class="msg" id="msg" role="alert"></p>
+<section id="panel" hidden>
+ <h2>طلبات الشحن المعلّقة</h2><div id="ords"></div>
+ <h2>طلبات شحن الرصيد المعلّقة</h2><div id="tops"></div>
+ <h2>الكتالوج</h2><div class="card"><small>بيحمّل الباقات والأسعار الافتراضية من ملف firebase-config.js لقاعدة البيانات. عدّل الملف أول ثم اضغط.</small>
+ <div class="row"><button id="cat" type="button">حفظ الكتالوج</button><button class="no" id="out" type="button">خروج</button></div></div>
+</section>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc,updateDoc,collection,query,where,onSnapshot,runTransaction} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {firebaseConfig,DEFAULT_CATALOG} from "./firebase-config.js";
+const $=i=>document.getElementById(i);
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+let unsubs=[];
+function mk(tag,txt,cls){const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e;}
+function card(lines,btns){const c=mk("div",null,"card");lines.forEach((l,i)=>c.appendChild(i?mk("small",l):mk("div",l)));
+ const r=mk("div",null,"row");btns.forEach(b=>{const x=mk("button",b[0],b[2]);x.onclick=async()=>{x.disabled=true;try{await b[1]();}catch(e){$("msg").textContent=e.message||"صار خطأ";x.disabled=false;}};r.appendChild(x);});c.appendChild(r);return c;}
+async function who(uid){try{const s=await getDoc(doc(db,"users",uid));return s.exists()?s.data():{};}catch(e){return {};}}
+
+async function approveOrder(id){await runTransaction(db,async tx=>{
+ const oRef=doc(db,"orders",id),o=await tx.get(oRef);if(!o.exists()||o.data().status!=="pending")return;
+ const od=o.data(),c=await tx.get(doc(db,"config","catalog")),cd=c.exists()?c.data():DEFAULT_CATALOG;
+ const g=cd[od.game]||{},item=[...(g.packs||[]),...(g.mems||[])].find(x=>x.l===od.label);
+ if(!item)throw new Error("الباقة مو موجودة بالكتالوج");
+ const uRef=doc(db,"users",od.uid),u=await tx.get(uRef),b=u.exists()?+u.data().balance||0:0;
+ if(od.method==="bal"){if(b<item.p)throw new Error("رصيد الزبون ما بيكفي");tx.update(uRef,{balance:b-item.p});}
+ tx.update(oRef,{status:"approved",price:item.p});});}
+async function approveTop(id){await runTransaction(db,async tx=>{
+ const tRef=doc(db,"topups",id),t=await tx.get(tRef);if(!t.exists()||t.data().status!=="pending")return;
+ const uRef=doc(db,"users",t.data().uid),u=await tx.get(uRef),b=u.exists()?+u.data().balance||0:0;
+ tx.update(uRef,{balance:b+t.data().amount});tx.update(tRef,{status:"approved"});});}
+
+onAuthStateChanged(auth,async u=>{
+ unsubs.forEach(f=>f());unsubs=[];$("panel").hidden=true;$("login").hidden=!!u;if(!u)return;
+ let ok=false;try{ok=(await getDoc(doc(db,"admins",u.uid))).exists();}catch(e){}
+ if(!ok){$("msg").textContent="هاد الحساب مو مدير. معرّفك (UID): "+u.uid;return;}
+ $("msg").textContent="";$("panel").hidden=false;
+ unsubs.push(onSnapshot(query(collection(db,"orders"),where("status","==","pending")),async s=>{
+  const box=$("ords");box.replaceChildren();if(s.empty)box.appendChild(mk("p","ما في طلبات."));
+  for(const d of s.docs){const o=d.data(),p=await who(o.uid);
+   box.appendChild(card([ (o.game+" – "+o.label), "آيدي اللاعب: "+o.playerId+(o.playerName?" ("+o.playerName+")":""), "الزبون: "+(p.name||"")+" "+(p.phone||"")+" | رصيده: "+(p.balance??0)+"$", "الدفع: "+(o.method==="bal"?"من الرصيد":"سيرياتيل كاش")],
+    [["تم الشحن",()=>approveOrder(d.id)],["رفض",()=>updateDoc(doc(db,"orders",d.id),{status:"rejected"}),"no"]]));}}));
+ unsubs.push(onSnapshot(query(collection(db,"topups"),where("status","==","pending")),async s=>{
+  const box=$("tops");box.replaceChildren();if(s.empty)box.appendChild(mk("p","ما في طلبات."));
+  for(const d of s.docs){const t=d.data(),p=await who(t.uid);
+   box.appendChild(card(["شحن رصيد: "+t.amount+"$","الزبون: "+(p.name||"")+" "+(p.phone||"")],
+    [["وصل المبلغ",()=>approveTop(d.id)],["رفض",()=>updateDoc(doc(db,"topups",d.id),{status:"rejected"}),"no"]]));}}));
+});
+$("go").onclick=async()=>{try{await signInWithEmailAndPassword(auth,$("em").value.trim(),$("pw").value);$("msg").textContent="";}catch(e){$("msg").textContent="ما زبط الدخول.";}};
+$("out").onclick=()=>signOut(auth);
+$("cat").onclick=async()=>{try{await setDoc(doc(db,"config","catalog"),DEFAULT_CATALOG);$("msg").textContent="انحفظ الكتالوج.";}catch(e){$("msg").textContent="ما انحفظ: "+e.message;}};
+</script></main></body></html>
