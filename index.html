@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>شحن الألعاب</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Changa:wght@600;800&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#EEF1F6;--sf:#fff;--ink:#14213D;--mute:#5B6478;--line:#D5DAE5;--acc:#E8590C;--on:#fff}
+:root[data-game=pubg]{--acc:#667A22}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.6 Tajawal,Tahoma,sans-serif}
+h1,h2,.amt,.price,.big{font-family:Changa,Tajawal,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--sf);border-bottom:1px solid var(--line);padding:10px 16px;padding-top:calc(10px + env(safe-area-inset-top,0px))}
+header div{max-width:560px;margin:auto;display:flex;justify-content:space-between;align-items:center}
+header h1{font-size:20px;margin:0}
+.chip{background:color-mix(in srgb,var(--acc) 16%,var(--sf));border:0;border-radius:20px;padding:6px 14px;font:800 16px Changa,sans-serif;color:var(--ink);cursor:pointer}
+main{max-width:560px;margin:auto;padding:14px 16px 190px}
+h2{font-size:18px;margin:20px 0 10px}
+.games,.grid,.seg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.game{display:flex;align-items:center;gap:10px;border:2px solid var(--line);background:var(--sf);color:var(--ink);border-radius:14px;padding:12px;font:800 17px Changa,sans-serif;cursor:pointer;text-align:start}
+.game svg{width:44px;height:44px;flex:none}.game small{display:block;font:500 13px Tajawal,sans-serif;color:var(--mute)}
+.item{border:2px solid var(--line);background:var(--sf);color:var(--ink);border-radius:12px;padding:12px 8px;text-align:center;cursor:pointer;font:inherit}
+.item .amt{display:block;font-size:20px;font-weight:800}.item .price{display:block;color:var(--acc);font-weight:600}
+.item.wide{grid-column:1/-1;display:flex;justify-content:space-between;padding:12px 16px}
+[aria-pressed=true]{border-color:var(--acc)!important;background:color-mix(in srgb,var(--acc) 14%,var(--sf))!important}
+label{display:block;font-weight:700;margin:12px 0 6px}
+input{width:100%;border:2px solid var(--line);background:var(--sf);color:var(--ink);border-radius:12px;padding:12px 14px;font:inherit;margin-bottom:4px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.err{color:#C62828;font-size:14px;min-height:1.4em;margin:6px 0}.hint{color:var(--mute);font-size:14px}
+.card{background:var(--sf);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.big{font-size:44px;font-weight:800;line-height:1.1}
+.btn{background:var(--acc);color:var(--on);border:0;border-radius:12px;padding:14px 18px;font:800 17px Changa,sans-serif;cursor:pointer;width:100%}
+.btn.ghost{background:none;color:var(--ink);border:2px solid var(--line)}
+.ord{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.ord small{color:var(--mute);display:block}
+.dock{position:fixed;inset:auto 0 0 0;background:var(--sf);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.dock>div{max-width:560px;margin:auto}
+.sum{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.sum .t{flex:1;font-size:14px;color:var(--mute)}.sum strong{display:block;font:800 20px Changa,sans-serif;color:var(--ink)}.sum .btn{width:auto}
+nav{display:grid;grid-template-columns:repeat(3,1fr)}nav button{background:none;border:0;color:var(--mute);padding:10px 0;font:700 14px Tajawal,sans-serif;cursor:pointer}
+nav button[aria-current=page]{color:var(--acc);box-shadow:inset 0 3px 0 var(--acc)}
+#auth{max-width:420px;margin:60px auto;padding:0 16px}[hidden]{display:none!important}
+</style></head><body>
+<section id="auth" hidden>
+  <h1 style="font-size:28px">أهلاً فيك</h1><p class="hint">سجّل دخولك لتشحن وتتابع رصيدك وطلباتك.</p>
+  <div id="reg" hidden><label for="nm">الاسم</label><input id="nm" autocomplete="name"><label for="ph">رقم الهاتف</label><input id="ph" inputmode="tel" autocomplete="tel"></div>
+  <label for="em">الإيميل</label><input id="em" type="email" autocomplete="email">
+  <label for="pw">كلمة السر (6 أحرف على الأقل)</label><input id="pw" type="password" autocomplete="current-password">
+  <p class="err" id="aerr" role="alert"></p>
+  <button class="btn" id="go" type="button">دخول</button>
+  <button class="btn ghost" id="sw" type="button" style="margin-top:10px">ما عندي حساب، سجّل جديد</button>
+</section>
+<div id="app" hidden>
+<header><div><h1>شحن الألعاب</h1><button class="chip" id="chip" type="button"></button></div></header>
+<main>
+ <section id="v-shop">
+  <h2>اختار اللعبة</h2><div class="games" id="games"></div>
+  <h2>الباقات</h2><div class="grid" id="packs"></div>
+  <div id="memWrap"><h2>الاشتراكات</h2><div class="grid" id="mems"></div></div>
+  <h2>بيانات اللاعب</h2>
+  <label for="pid">آيدي اللاعب</label><input id="pid" inputmode="numeric" autocomplete="off">
+  <label for="pname">اسم اللاعب (اختياري)</label><input id="pname" autocomplete="off">
+  <h2>طريقة الدفع</h2>
+  <div class="seg"><button class="item" id="payBal" type="button">من الرصيد</button><button class="item" id="payCash" type="button">سيرياتيل كاش</button></div>
+  <p class="err" id="err" role="alert"></p>
+ </section>
+ <section id="v-wallet" hidden>
+  <div class="card"><div class="hint">رصيدك الحالي</div><div class="big" id="balBig"></div><p class="hint">اشحن رصيدك مرة وحدة، واشحن ألعابك بأي وقت.</p></div>
+  <h2>اشحن رصيدك</h2><div class="grid" id="amts"></div>
+  <p class="hint">حوّل المبلغ بسيرياتيل كاش ثم اضغط الزر. بيتضاف الرصيد لما المتجر يأكد وصول المبلغ.</p>
+  <button class="btn" id="reqBal" type="button">أرسلت المبلغ، اطلب الشحن</button>
+  <p class="err" id="werr" role="alert"></p><div class="card" id="tops"></div>
+  <button class="btn ghost" id="out" type="button">تسجيل خروج</button>
+ </section>
+ <section id="v-orders" hidden><h2>طلباتي</h2><div class="card" id="ordList"></div></section>
+</main>
+<div class="dock"><div>
+ <div class="sum" id="sum"><div class="t"><span id="sel"></span><strong id="total"></strong></div><button class="btn" id="send" type="button">إرسال الطلب</button></div>
+ <nav id="nav"><button data-v="shop" aria-current="page" type="button">المتجر</button><button data-v="wallet" type="button">المحفظة</button><button data-v="orders" type="button">طلباتي</button></nav>
+</div></div></div>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc,addDoc,collection,query,where,onSnapshot,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {firebaseConfig,DEFAULT_CATALOG} from "./firebase-config.js";
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+const ICON={ff:'<svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="10" fill="#E8590C"/><path d="M22 8l11 10-11 18L11 18z" fill="#FFD9C2"/><path d="M11 18h22L22 36z" fill="#fff" opacity=".85"/></svg>',
+ pubg:'<svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="10" fill="#667A22"/><circle cx="22" cy="22" r="13" fill="#E3C14B"/><text x="22" y="27" text-anchor="middle" font-family="Changa,sans-serif" font-weight="800" font-size="13" fill="#3A4414">UC</text></svg>'};
+const STAT={pending:"بالانتظار",approved:"تم",rejected:"مرفوض"};
+let cat=DEFAULT_CATALOG,user=null,bal=0,orders=[],tops=[],unsubs=[],st={game:"ff",label:"",price:0,pay:"bal",amt:10,mode:"login"};
+const fmt=n=>(Math.round(n*100)/100)+"$";
+getDoc(doc(db,"config","catalog")).then(s=>{if(s.exists()){cat=s.data();renderShop();}}).catch(()=>{});
+
+function renderShop(){
+ $("games").innerHTML=Object.keys(cat).map(k=>`<button class="game" type="button" data-g="${esc(k)}" aria-pressed="${st.game===k}">${ICON[k]||""}<span>${esc(cat[k].name)}<small>${esc(cat[k].sub||"")}</small></span></button>`).join("");
+ const d=cat[st.game]||{packs:[],mems:[]};
+ $("packs").innerHTML=d.packs.map(p=>`<button class="item" type="button" data-l="${esc(p.l)}" data-p="${+p.p}" aria-pressed="${st.label===p.l}"><span class="amt">${esc(p.l)}</span><span class="price">${+p.p}$</span></button>`).join("");
+ $("memWrap").hidden=!d.mems.length;
+ $("mems").innerHTML=d.mems.map(p=>`<button class="item wide" type="button" data-l="${esc(p.l)}" data-p="${+p.p}" aria-pressed="${st.label===p.l}"><span class="amt">${esc(p.l)}</span><span class="price">${+p.p}$</span></button>`).join("");
+ $("payBal").setAttribute("aria-pressed",st.pay==="bal");$("payCash").setAttribute("aria-pressed",st.pay==="cash");
+ $("sel").textContent=st.label?cat[st.game].name+" – "+st.label:"اختار باقة";$("total").textContent=fmt(st.price);
+}
+function renderWallet(){
+ $("chip").textContent="رصيدي "+fmt(bal);$("balBig").textContent=fmt(bal);
+ $("amts").innerHTML=[5,10,20,50].map(a=>`<button class="item" type="button" data-a="${a}" aria-pressed="${st.amt===a}"><span class="amt">${a}$</span></button>`).join("");
+ $("tops").innerHTML=tops.length?tops.map(t=>`<div class="ord"><div>طلب شحن رصيد</div><div>${+t.amount}$<small>${STAT[t.status]||""}</small></div></div>`).join(""):'<p class="hint">ما في طلبات شحن رصيد.</p>';
+}
+function renderOrders(){
+ $("ordList").innerHTML=orders.length?orders.map(o=>`<div class="ord"><div>${esc(cat[o.game]?cat[o.game].name:o.game)} – ${esc(o.label)}<small>آيدي ${esc(o.playerId)}</small></div><div>${STAT[o.status]||""}<small>${o.method==="bal"?"من الرصيد":"سيرياتيل كاش"}</small></div></div>`).join(""):'<p class="hint">ما في طلبات بعد.</p>';
+}
+function show(v){["shop","wallet","orders"].forEach(k=>$("v-"+k).hidden=k!==v);$("sum").hidden=v!=="shop";
+ [...$("nav").children].forEach(b=>b.dataset.v===v?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));window.scrollTo(0,0);}
+const sortNew=a=>a.sort((x,y)=>(y.createdAt?.seconds||9e9)-(x.createdAt?.seconds||9e9));
+
+onAuthStateChanged(auth,u=>{
+ unsubs.forEach(f=>f());unsubs=[];user=u;
+ $("auth").hidden=!!u;$("app").hidden=!u;if(!u)return;
+ unsubs.push(onSnapshot(doc(db,"users",u.uid),s=>{bal=s.exists()?+s.data().balance||0:0;renderWallet();}));
+ unsubs.push(onSnapshot(query(collection(db,"orders"),where("uid","==",u.uid)),s=>{orders=sortNew(s.docs.map(d=>d.data()));renderOrders();}));
+ unsubs.push(onSnapshot(query(collection(db,"topups"),where("uid","==",u.uid)),s=>{tops=sortNew(s.docs.map(d=>d.data()));renderWallet();}));
+ renderShop();renderWallet();show("shop");
+});
+$("sw").onclick=()=>{st.mode=st.mode==="login"?"reg":"login";$("reg").hidden=st.mode==="login";$("go").textContent=st.mode==="login"?"دخول":"إنشاء حساب";$("sw").textContent=st.mode==="login"?"ما عندي حساب، سجّل جديد":"عندي حساب، دخول";};
+$("go").onclick=async()=>{try{const e=$("em").value.trim(),p=$("pw").value;
+ if(st.mode==="login")await signInWithEmailAndPassword(auth,e,p);
+ else{const c=await createUserWithEmailAndPassword(auth,e,p);await setDoc(doc(db,"users",c.user.uid),{name:$("nm").value.trim(),phone:$("ph").value.trim(),balance:0});}
+ $("aerr").textContent="";}catch(x){$("aerr").textContent="ما زبط الأمر. تأكد من الإيميل وكلمة السر.";}};
+$("out").onclick=()=>signOut(auth);
+$("chip").onclick=()=>show("wallet");
+document.addEventListener("click",e=>{
+ const g=e.target.closest(".game"),i=e.target.closest("#v-shop .item[data-l]"),a=e.target.closest(".item[data-a]"),n=e.target.closest("#nav button");
+ if(g){st.game=g.dataset.g;st.label="";st.price=0;document.documentElement.setAttribute("data-game",st.game);renderShop();}
+ else if(i){st.label=i.dataset.l;st.price=+i.dataset.p;renderShop();}
+ else if(a){st.amt=+a.dataset.a;renderWallet();}
+ else if(n)show(n.dataset.v);
+});
+$("payBal").onclick=()=>{st.pay="bal";renderShop();};$("payCash").onclick=()=>{st.pay="cash";renderShop();};
+$("send").onclick=async()=>{
+ const id=$("pid").value.trim(),E=$("err");
+ if(!st.label){E.textContent="اختار باقة أول.";return;}
+ if(!/^\d{5,14}$/.test(id)){E.textContent="اكتب آيدي اللاعب أرقام فقط (5 لـ 14 رقم).";return;}
+ if(st.pay==="bal"&&bal<st.price){E.textContent="رصيدك ما بيكفي. اشحن رصيدك من المحفظة.";return;}
+ try{await addDoc(collection(db,"orders"),{uid:user.uid,game:st.game,label:st.label,playerId:id,playerName:$("pname").value.trim(),method:st.pay,status:"pending",createdAt:serverTimestamp()});
+  E.textContent="انبعت طلبك وبانتظار تأكيد المتجر. تابعه من تبويب طلباتي.";st.label="";st.price=0;renderShop();}
+ catch(x){E.textContent="ما انبعت الطلب. جرّب مرة تانية.";}
+};
+$("reqBal").onclick=async()=>{try{await addDoc(collection(db,"topups"),{uid:user.uid,amount:st.amt,status:"pending",createdAt:serverTimestamp()});$("werr").textContent="انبعت طلب الشحن وبانتظار تأكيد المتجر.";}catch(x){$("werr").textContent="ما انبعت الطلب. جرّب مرة تانية.";}};
+</script></body></html>
